@@ -219,7 +219,7 @@ if calcular:
         color  = "var(--nn-low)"
         mensaje = "Los indicadores están dentro de rangos esperados para la edad gestacional."
         accion  = "→ Monitoreo rutinario recomendado."
-    elif probabilidad < 0.50:
+    elif probabilidad < 0.75:
         nivel  = "Riesgo moderado"
         icono  = "⚠️"
         bg     = "var(--nn-mid-bg)"
