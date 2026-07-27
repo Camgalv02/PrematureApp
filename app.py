@@ -99,6 +99,16 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .nn-header h1 { font-size: 2.3rem; margin: 0 0 .3rem 0; }
 .nn-header p  { color: var(--nn-muted); font-size: 1.05rem; margin: 0; }
 
+.nn-aviso {
+    background: #FFF8E1;
+    border-left: 5px solid #F9A825;
+    border-radius: 12px;
+    padding: 0.9rem 1.2rem;
+    margin-bottom: 1.2rem;
+    font-size: 0.88rem;
+    color: #5D4037;
+}
+
 .nn-section-title {
     font-family: 'Baloo 2', sans-serif; font-size: 1.3rem;
     font-weight: 700; color: var(--nn-primary-dark); margin-bottom: .1rem;
@@ -115,6 +125,16 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 .nn-resultado .nivel { font-family: 'Baloo 2', sans-serif; font-weight: 700; font-size: 1.15rem; }
 .nn-resultado .pct   { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 2.4rem; line-height: 1.2; }
 .nn-resultado .msg   { font-size: .92rem; margin-top: .2rem; }
+.nn-resultado .accion { font-size: .95rem; font-weight: 700; margin-top: .5rem; }
+
+.nn-ref {
+    background: #F3E5F5;
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    font-size: 0.8rem;
+    color: #4A148C;
+    margin-top: 1rem;
+}
 
 footer, #MainMenu { visibility: hidden; }
 
@@ -132,13 +152,23 @@ def divisor():
     st.markdown('<div class="nn-divider">👣 👣 👣</div>', unsafe_allow_html=True)
 
 
+# ---------- Encabezado ----------
 st.markdown("""
 <div class="nn-header">
-    <h1>🩺 PrematurApp - Estimador de Riesgo Neonatal</h1>
-    <p>Herramienta de apoyo clínico integral — no reemplaza el criterio médico profesional.</p>
+    <h1>🩺 PrematurApp — Estimador de Riesgo Neonatal</h1>
+    <p>Herramienta de apoyo clínico para recién nacidos prematuros · Licenciatura en Ciencia de Datos — UGR</p>
 </div>
 """, unsafe_allow_html=True)
 
+st.markdown("""
+<div class="nn-aviso">
+⚠️ <strong>Aviso importante:</strong> Esta herramienta es un modelo predictivo con fines de apoyo a la decisión clínica.
+<strong>No reemplaza el criterio del profesional de la salud.</strong>
+Los resultados deben interpretarse en conjunto con la evaluación clínica completa del paciente.
+</div>
+""", unsafe_allow_html=True)
+
+# ---------- Formulario ----------
 col1, col2 = st.columns(2, gap="large")
 
 with col1:
@@ -164,7 +194,7 @@ with col2:
             format_func=lambda x: "Sí" if x == 1 else "No",
             horizontal=True, index=1,
         )
-        consultas_prenatales = st.number_input("🍼 Cantidad de consultas prenatales", min_value=0, max_value=20, value=6)
+        consultas_prenatales = st.number_input("🍼 Consultas prenatales", min_value=0, max_value=20, value=6)
         edad_materna = st.number_input("🎂 Edad materna", min_value=10, max_value=55, value=28)
 
 divisor()
@@ -178,15 +208,31 @@ if calcular:
     probabilidad = modelo.predict_proba(datos_escalados)[0][1]
     pct = probabilidad * 100
 
-    if probabilidad < 0.05:
-        nivel, icono, bg, color = "Riesgo bajo",     "✅",  "var(--nn-low-bg)",  "var(--nn-low)"
-        mensaje = "Los indicadores están dentro de rangos esperados."
-    elif probabilidad < 0.20:
-        nivel, icono, bg, color = "Riesgo moderado", "⚠️", "var(--nn-mid-bg)",  "var(--nn-mid)"
-        mensaje = "Se recomienda un seguimiento más cercano."
+    # Umbrales clínicos calibrados sobre tasa base real de 4.2%
+    # < 10%  → Riesgo bajo    (monitoreo rutinario)
+    # 10-50% → Riesgo moderado (evaluar internación / UCIN)
+    # > 50%  → Riesgo alto    (evaluación clínica inmediata)
+    if probabilidad < 0.10:
+        nivel  = "Riesgo bajo"
+        icono  = "✅"
+        bg     = "var(--nn-low-bg)"
+        color  = "var(--nn-low)"
+        mensaje = "Los indicadores están dentro de rangos esperados para la edad gestacional."
+        accion  = "→ Monitoreo rutinario recomendado."
+    elif probabilidad < 0.50:
+        nivel  = "Riesgo moderado"
+        icono  = "⚠️"
+        bg     = "var(--nn-mid-bg)"
+        color  = "var(--nn-mid)"
+        mensaje = "El perfil clínico presenta factores de riesgo que requieren atención."
+        accion  = "→ Se recomienda seguimiento cercano y evaluar internación en UCIN."
     else:
-        nivel, icono, bg, color = "Riesgo alto",     "🚨", "var(--nn-high-bg)", "var(--nn-high)"
-        mensaje = "Se sugiere evaluación clínica prioritaria."
+        nivel  = "Riesgo alto"
+        icono  = "🚨"
+        bg     = "var(--nn-high-bg)"
+        color  = "var(--nn-high)"
+        mensaje = "El perfil clínico indica riesgo elevado de mortalidad neonatal."
+        accion  = "→ Se sugiere evaluación clínica prioritaria e intervención inmediata."
 
     st.markdown(f"""
     <div class="nn-resultado" style="background:{bg}; border-left:8px solid {color};">
@@ -195,10 +241,19 @@ if calcular:
             <div class="nivel" style="color:{color};">{nivel}</div>
             <div class="pct"   style="color:{color};">{pct:.1f}%</div>
             <div class="msg"   style="color:var(--nn-text);">{mensaje}</div>
+            <div class="accion" style="color:{color};">{accion}</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
     st.progress(min(probabilidad, 1.0))
 
-st.caption("Proyecto de tesis — Gálvez Camila Itatí. Licenciatura en Ciencia de Datos — UGR. Modelo predictivo con fines académicos y de apoyo a la decisión clínica.")
+    st.markdown("""
+    <div class="nn-ref">
+    📚 <strong>Referencia del modelo:</strong> Regresión Logística entrenada sobre SPNeoDeath (n=141.977 prematuros, São Paulo, Brasil · Beluzo et al., 2020).
+    AUC = 0.959. Variables: peso al nacer, semanas gestacionales, APGAR 1min y 5min, tipo de parto, malformación congénita, consultas prenatales, edad materna.
+    Umbral de riesgo calibrado sobre tasa base de mortalidad neonatal del 4.2% en prematuros.
+    </div>
+    """, unsafe_allow_html=True)
+
+st.caption("Galvez Camila Itatí · Licenciatura en Ciencia de Datos — Universidad del Gran Rosario · 2026 · Modelo predictivo con fines académicos y de apoyo a la decisión clínica.")
